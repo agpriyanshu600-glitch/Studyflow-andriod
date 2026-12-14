@@ -18,6 +18,7 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -31,6 +32,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import java.io.File;
@@ -88,21 +90,35 @@ public class MainActivity extends Activity {
         Uri parsed = Uri.parse(appUrl);
         appHost = (parsed.getHost() != null) ? parsed.getHost().toLowerCase(Locale.US) : "";
 
+        // Parent container holds the safe-area boundary because WebView ignores setPadding() on itself
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#0B1120"));
+
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#080D1A"));
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        setContentView(webView);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
 
-        // Configure bars AFTER setContentView so DecorView exists on all OEM ROMs
+        setContentView(root);
+
+        // Configure dark status/nav bars AFTER setContentView
         configureSystemBars();
 
-        // Keep WebView safely below status bar & above navigation bar on Android 15+ edge-to-edge
+        // Keep WebView strictly inside system bar, notch/cutout, and keyboard boundaries (Android 11-15+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            webView.setOnApplyWindowInsetsListener((v, insets) -> {
-                Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-                return insets;
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                Insets safe = insets.getInsets(
+                        WindowInsets.Type.systemBars()
+                                | WindowInsets.Type.displayCutout()
+                                | WindowInsets.Type.ime()
+                );
+                v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                return WindowInsets.CONSUMED;
             });
+            root.requestApplyInsets();
         }
 
         WebSettings settings = webView.getSettings();
