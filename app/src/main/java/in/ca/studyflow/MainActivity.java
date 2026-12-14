@@ -7,6 +7,7 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -18,6 +19,7 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
@@ -52,7 +54,6 @@ public class MainActivity extends Activity {
             "cdn.jsdelivr.net"
     ));
 
-    // Bridges StudyFlow's blob: Excel export straight into Android's Downloads folder
     private static final String BLOB_DOWNLOAD_HOOK_JS =
             "(function(){" +
             "if(window.__sfDownloadHooked)return;window.__sfDownloadHooked=true;" +
@@ -87,12 +88,22 @@ public class MainActivity extends Activity {
         Uri parsed = Uri.parse(appUrl);
         appHost = (parsed.getHost() != null) ? parsed.getHost().toLowerCase(Locale.US) : "";
 
-        configureSystemBars();
-
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#080D1A"));
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(webView);
+
+        // Configure bars AFTER setContentView so DecorView exists on all OEM ROMs
+        configureSystemBars();
+
+        // Keep WebView safely below status bar & above navigation bar on Android 15+ edge-to-edge
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            webView.setOnApplyWindowInsetsListener((v, insets) -> {
+                Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return insets;
+            });
+        }
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -198,16 +209,22 @@ public class MainActivity extends Activity {
     }
 
     private void configureSystemBars() {
-        Window window = getWindow();
-        window.setStatusBarColor(Color.parseColor("#0B1120"));
-        window.setNavigationBarColor(Color.parseColor("#0B1120"));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowInsetsController ctrl = window.getInsetsController();
-            if (ctrl != null) {
-                ctrl.setSystemBarsAppearance(0,
-                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+        try {
+            Window window = getWindow();
+            if (window == null) return;
+            window.setStatusBarColor(Color.parseColor("#0B1120"));
+            window.setNavigationBarColor(Color.parseColor("#0B1120"));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                View decor = window.getDecorView();
+                WindowInsetsController ctrl = (decor != null) ? decor.getWindowInsetsController() : null;
+                if (ctrl != null) {
+                    ctrl.setSystemBarsAppearance(0,
+                            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+                }
             }
+        } catch (Throwable ignored) {
+            // Never crash on OEM-specific status bar implementations
         }
     }
 
