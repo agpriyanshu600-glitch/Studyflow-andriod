@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+def targetAppUrl = project.hasProperty('appUrl') && project.property('appUrl').toString().trim()
+        ? project.property('appUrl').toString().trim()
+        : 'https://cafinalmay27.netlify.app/'
+
+android {
+    namespace 'in.ca.studyflow'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'in.ca.studyflow'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        resValue 'string', 'app_url', targetAppUrl
+    }
+
+    signingConfigs {
+        release {
+            if (project.hasProperty('keystorePath')) {
+                storeFile file(project.property('keystorePath'))
+                storePassword project.property('keystorePassword')
+                keyAlias project.property('keyAlias')
+                keyPassword project.property('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (project.hasProperty('keystorePath')) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
